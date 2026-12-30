@@ -10,9 +10,10 @@ Ouvre `index.html` dans un navigateur (double-clic suffit, aucun serveur requis)
 
 | Touche | Action |
 |---|---|
-| ← / → (ou Q / D) | Se déplacer |
+| Q / D | Se déplacer à gauche / à droite |
+| Z / S | Aller vers le fond / vers l'avant du terrain |
 | Espace (maintenir puis relâcher) | Charger et tirer (2 pts / 3 pts selon la position) |
-| ↑ (près du panier) | Layup |
+| E (près du panier) | Layup |
 
 ## Règles
 
