@@ -74,7 +74,7 @@ function capsule(x1, y1, x2, y2, r, fill) {
 function shotValue(c, hoop) {
   const dx = Math.abs(c.x - hoop.x);
   const dz = Math.abs(c.z - HOOP_Z);
-  const inArc = (dx / THREE_DIST) ** 2 + (dz / 48) ** 2 < 1;
+  const inArc = (dx / THREE_DIST) ** 2 + (dz / 36) ** 2 < 1;
   return { pts: inArc ? 2 : 3, dist: Math.hypot(dx, dz), close: dx < 46 && dz < 26 };
 }
 function depthScale(z) { return 0.78 + 0.22 * (z - ZTOP) / (ZBOT - ZTOP); }
@@ -420,48 +420,55 @@ function drawCourtLines() {
   ctx.restore();
 
   // raquettes (paint) colorées
-  drawPaint(HOOP_L);
-  drawPaint(HOOP_R);
+  drawPaint(HOOP_L, 1);
+  drawPaint(HOOP_R, -1);
   // arcs à 3 points — bien marqués
   drawThreeArc(HOOP_L, 1);
   drawThreeArc(HOOP_R, -1);
 }
-function drawPaint(hoop) {
-  const ly = FLOOR_Y, fy = FLOOR_TOP + 10, midY = (ly + fy) / 2 + 8;
-  const side = hoop.x < W / 2 ? 1 : -1;
-  const wIn = 40, wOut = 54;
-  const g = ctx.createLinearGradient(0, fy, 0, ly);
-  g.addColorStop(0, "rgba(150,40,45,.85)");
-  g.addColorStop(1, "rgba(170,50,55,.85)");
+function drawPaint(hoop, side) {
+  const fy = FLOOR_TOP + 10, ly = FLOOR_Y;
+  const zA = fy + (ly - fy) * 0.27;   // bord lointain de la raquette
+  const zB = fy + (ly - fy) * 0.73;   // bord proche
+  const xBase = hoop.x + side * 2;
+  const len = 80, farShrink = 5;
+  // raquette à plat sur le sol : de la baseline vers le centre du terrain
+  const g = ctx.createLinearGradient(0, zA, 0, zB);
+  g.addColorStop(0, "rgba(140,35,40,.9)");
+  g.addColorStop(1, "rgba(175,52,57,.9)");
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.moveTo(hoop.x + side * 4, fy - 4);
-  ctx.lineTo(hoop.x + side * 4, ly);
-  ctx.lineTo(hoop.x + side * (4 + wOut), ly);
-  ctx.lineTo(hoop.x + side * (4 + wIn * 0.8), fy - 4);
-  ctx.closePath(); ctx.fill();
+  ctx.moveTo(xBase, zB);
+  ctx.lineTo(xBase + side * len, zB);
+  ctx.lineTo(xBase + side * (len - farShrink), zA);
+  ctx.lineTo(xBase, zA);
+  ctx.closePath();
+  ctx.fill();
   ctx.strokeStyle = "#f5efdf"; ctx.lineWidth = 1.4;
   ctx.stroke();
-  // cercle lancer franc
+  // cercle de lancer franc au bout de la raquette
+  const cx = xBase + side * (len - farShrink / 2);
+  const cy = (zA + zB) / 2;
   ctx.beginPath();
-  ctx.ellipse(hoop.x + side * (4 + wIn * 0.62), midY, 16, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, 13, (zB - zA) / 2 * 0.92, 0, 0, Math.PI * 2);
   ctx.stroke();
 }
 function drawThreeArc(hoop, side) {
-  const midY = (FLOOR_Y + FLOOR_TOP + 10) / 2 + 8;
+  const fy = FLOOR_TOP + 10, ly = FLOOR_Y;
+  const cy = (fy + ly) / 2, ry = (ly - fy) / 2 - 3;
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 2; ctx.shadowOffsetY = 1;
   ctx.strokeStyle = "#f5efdf";
   ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.ellipse(hoop.x, midY, THREE_DIST + 8, 42, 0,
+  ctx.ellipse(hoop.x, cy, THREE_DIST + 8, ry, 0,
     side > 0 ? -Math.PI / 2 : Math.PI / 2,
     side > 0 ? Math.PI / 2 : Math.PI * 1.5);
   ctx.stroke();
-  // double trait pour marquer la ligne
+  // double trait pour bien marquer la ligne
   ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.ellipse(hoop.x, midY, THREE_DIST + 11, 43.5, 0,
+  ctx.ellipse(hoop.x, cy, THREE_DIST + 11, ry + 1, 0,
     side > 0 ? -Math.PI / 2 : Math.PI / 2,
     side > 0 ? Math.PI / 2 : Math.PI * 1.5);
   ctx.stroke();
@@ -477,19 +484,39 @@ function drawHoop(hoop, side) {
   if (side > 0) { ctx.fillRect(hoop.boardX + 10, hoop.rimY + 4, 4, FLOOR_Y - hoop.rimY - 4); ctx.fillRect(hoop.boardX + 10, hoop.rimY + 8, 20, 3); }
   else { ctx.fillRect(hoop.boardX - 14, hoop.rimY + 4, 4, FLOOR_Y - hoop.rimY - 4); ctx.fillRect(hoop.boardX - 30, hoop.rimY + 8, 20, 3); }
 
-  // panneau en verre
+  // panneau en verre — bien visible, vu de côté
   ctx.save();
-  const bx = hoop.boardX - (side > 0 ? 0 : 4);
-  const gg = ctx.createLinearGradient(bx, hoop.rimY - 30, bx + 4, hoop.rimY + 16);
-  gg.addColorStop(0, "rgba(225,235,245,.95)");
-  gg.addColorStop(1, "rgba(170,190,215,.9)");
+  const bx = hoop.boardX - (side > 0 ? 0 : 6);
+  const bTop = hoop.rimY - 34, bH = 54, bW = 6;
+  const gg = ctx.createLinearGradient(bx, 0, bx + bW, 0);
+  gg.addColorStop(0, "rgba(150,175,205,.75)");
+  gg.addColorStop(0.45, "rgba(225,238,250,.95)");
+  gg.addColorStop(1, "rgba(255,255,255,.9)");
   ctx.fillStyle = gg;
-  roundRect(bx, hoop.rimY - 30, 4, 46, 1); ctx.fill();
-  ctx.strokeStyle = "#444"; ctx.lineWidth = 0.8; ctx.stroke();
-  // petit carré blanc derrière l'arceau
-  ctx.fillStyle = "rgba(200,60,60,.9)";
-  ctx.fillRect(bx + (side > 0 ? 0.5 : 0), hoop.rimY - 6, 3, 12);
+  ctx.fillRect(bx, bTop, bW, bH);
+  // carré rouge derrière l'arceau (face côté terrain)
+  ctx.fillStyle = "#c0392b";
+  const inX = side > 0 ? bx + bW - 2.5 : bx;
+  ctx.fillRect(inX, hoop.rimY - 8, 2.5, 16);
+  // reflet de verre
+  ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(bx + (side > 0 ? 1 : bW - 1), bTop + 4);
+  ctx.lineTo(bx + (side > 0 ? 2 : bW - 2), bTop + bH - 6);
+  ctx.stroke();
+  // contour métallique
+  ctx.strokeStyle = "#2c2c38"; ctx.lineWidth = 1.2;
+  ctx.strokeRect(bx, bTop, bW, bH);
   ctx.restore();
+
+  // bras de fixation panneau -> arceau
+  const armX0 = side > 0 ? hoop.boardX + 6 : hoop.rimX + 7;
+  const armX1 = side > 0 ? hoop.rimX - 7 : hoop.boardX;
+  ctx.strokeStyle = "#b84a12"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(armX0, hoop.rimY);
+  ctx.lineTo(armX1, hoop.rimY);
+  ctx.stroke();
 
   // arceau
   ctx.strokeStyle = "#e8621e"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
